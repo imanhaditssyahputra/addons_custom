@@ -29,6 +29,7 @@ class EranProductionReport(models.Model):
     # code baru
     category_group_id = fields.Many2one('eran.category.group', string='Category Group')
     product_group_id = fields.Many2one('eran.product.group', string='Product Group')
+    production_area_id = fields.Many2one('eran.production.area', string='Production Area')
     workcenter_group_id = fields.Many2one('eran.work.center.group', related='mesin.workcenter_group_id', store=True, string="Work Center Group", readonly=True)
     
     def init(self):
@@ -43,6 +44,7 @@ class EranProductionReport(models.Model):
                             production.product_id as product_id,
                             pt.category_group_id as category_group_id,
                             pt.product_group_id as product_group_id,
+                            pt.production_area_id as production_area_id,
                             workorder.name as operation,
                             workorder.workcenter_id as mesin,
                             workorder.time_cycle as time_cycle,

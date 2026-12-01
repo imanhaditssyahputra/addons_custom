@@ -39,3 +39,5 @@ from . import eran_account_asset
 from . import eran_stock_scarp
 from . import eran_attendance_barcode
 from . import eran_budgeting
+# from . import eran_attendance_report_daily
+from . import eran_mo_report

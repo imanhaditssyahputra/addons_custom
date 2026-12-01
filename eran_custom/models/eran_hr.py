@@ -48,6 +48,14 @@ class HrEmployeeBase(models.AbstractModel):
     _order = 'name'
 
     employee_type = fields.Selection(
-        selection_add=[('daily', 'Daily')],
-        ondelete={'daily': 'set default'}
+        selection=[
+            ('employee', 'Employee'),
+            ('student', 'Student'),
+            ('trainee', 'Trainee'),
+            ('contractor', 'Outsourcing'),
+            ('freelance', 'Freelancer'),
+        ],
+        string='Employee Type',
+        default='employee',
+        required=True,
     )

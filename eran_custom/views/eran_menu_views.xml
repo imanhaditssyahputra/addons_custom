@@ -194,6 +194,13 @@
         sequence="11"/>
 
     <menuitem
+        id="mo_report_menu"
+        name="Laporan Mo Produksi"
+        action="eran_mo_report_action"
+        parent="mrp.menu_mrp_reporting"
+        sequence="15"/>
+
+    <menuitem
         id="eran_sale_os_vendor_line"
         name="Report Order Sheet Line Vendor"
         action="eran_sale_os_vendor_line_action"
@@ -402,6 +409,12 @@
         parent="stock.menu_stock_inventory_control"
         sequence="120"
     />
+    <menuitem
+        id="eran_production_area_menu"
+        name="Production Area"
+        action="eran_production_area_action"
+        parent="stock.menu_stock_inventory_control"
+        sequence="121"/>
 
     <menuitem id="dsn_menu_mrp_non_material_planning" name="MRP Non Material" parent="mrp_mps.mrp_mps_menu_planning" action="eran_action_mrp_non_material" sequence="45"/>
 

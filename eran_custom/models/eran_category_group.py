@@ -21,3 +21,10 @@ class EranProductGroup(models.Model):
     name = fields.Char(string='Name')
 
 
+class EranProductionArea(models.Model):
+    _name = "eran.production.area"
+    _description = "Eran Production Area"
+
+    name = fields.Char(string='Name')
+
+

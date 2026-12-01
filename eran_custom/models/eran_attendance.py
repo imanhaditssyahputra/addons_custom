@@ -124,6 +124,7 @@ class eranAttendance(models.Model):
     _inherit = 'hr.attendance'
 
     # Tambahan field untuk menyimpan info shift (optional)
+    date = fields.Date('Tanggal', compute='_compute_date', store=True)
     time_checkin = fields.Char('Jam Masuk', compute='_compute_time_checkin_checkout', store=True)
     time_checkout = fields.Char('Jam Pulang', compute='_compute_time_checkin_checkout', store=True)
     shift_id = fields.Many2one('eran.master.shift', string="Shift", readonly=True)
@@ -134,8 +135,9 @@ class eranAttendance(models.Model):
     )
     checkin_lembur = fields.Datetime('Lembur Dari')
     checkout_lembur = fields.Datetime('Lembur Sampai')
-    istirahat_lembur = fields.Float('Istirahat Lembur (Jam)')
-    total_lembur = fields.Float('Total Lembur (Jam)', compute='_compute_total_lembur', store=True)
+    istirahat_lembur = fields.Integer('Istirahat Lembur (Menit)')
+    total_lembur_menit = fields.Integer('Total Lembur (Menit)', compute='_compute_total_lembur', store=True)
+    total_lembur_jam = fields.Float('Total Lembur (Jam)', compute='_compute_total_lembur', store=True)
 
     def float_to_time(self, float_hours):
         if not float_hours:
@@ -357,15 +359,30 @@ class eranAttendance(models.Model):
         self.env.cr.flush()
         return True
 
+    @api.depends('check_in')
+    def _compute_date(self):
+        for rec in self:
+            if rec.check_in:
+                # Mengambil timezone dari user/context, jika kosong otomatis pakai Asia/Jakarta
+                tz_name = rec.env.context.get('tz') or rec.env.user.tz or 'Asia/Jakarta'
+                local_tz = pytz.timezone(tz_name)
+                local_dt = pytz.UTC.localize(rec.check_in).astimezone(local_tz)
+                rec.date = local_dt.date()
+            else:
+                rec.date = False
+
     @api.depends('checkin_lembur', 'checkout_lembur', 'istirahat_lembur')
     def _compute_total_lembur(self):
         for rec in self:
             if rec.checkin_lembur and rec.checkout_lembur:
                 total_seconds = (rec.checkout_lembur - rec.checkin_lembur).total_seconds()
-                total_hours = total_seconds / 3600.0
-                rec.total_lembur = max(total_hours - rec.istirahat_lembur, 0)
+                total_menit_kotor = total_seconds / 60.0
+                total_menit_bersih = total_menit_kotor - rec.istirahat_lembur
+                rec.total_lembur_menit = max(int(total_menit_bersih), 0)
+                rec.total_lembur_jam = rec.total_lembur_menit / 60
             else:
-                rec.total_lembur = 0
+                rec.total_lembur_menit = 0
+                rec.total_lembur_jam = 0.0
   
     @api.depends('check_in', 'check_out')
     def _compute_time_checkin_checkout(self):
@@ -395,11 +412,25 @@ class eranAttendanceLog(models.Model):
     timestamp = fields.Datetime('Timestamp')
     is_processed = fields.Boolean(string="Processed", default=False)
 
+    collector_key = fields.Char(
+        string="Collector Key",
+        copy=False,
+        index=True
+    )
+
+    _sql_constraints = [
+        (
+            'collector_key_unique',
+            'unique(collector_key)',
+            'Attendance log dari collector tidak boleh duplikat!'
+        )
+    ]
+
 class eranplanningSlot(models.Model):
     _inherit = 'planning.slot'
 
     # Tambahan field untuk menyimpan info shift (optional)
-    shift_id = fields.Many2one('eran.master.shift', string="Shift", compute='_compute_actual_times', store=True)
+    shift_id = fields.Many2one('eran.master.shift', string="Shift", store=True)
     actual_start = fields.Datetime('Actual Start', readonly=True, compute='_compute_actual_times', store=True)
     actual_end = fields.Datetime('Actual End', readonly=True, compute='_compute_actual_times', store=True)
 
@@ -426,6 +457,75 @@ class eranplanningSlot(models.Model):
                 shift = self.env['eran.master.shift'].search([('start_time', '=', time_start_planning), ('end_time', '=', time_end_planning)], limit=1)
                 slot.shift_id = shift.id if shift else False
 
+    @api.onchange('shift_id')
+    def _onchange_shift_or_date(self):
+        for rec in self:
+
+            if not rec.shift_id or not rec.start_datetime:
+                continue
+
+            # Ambil timezone user
+            tz_name = (
+                self.env.context.get('tz')
+                or self.env.user.tz
+                or 'UTC'
+            )
+
+            user_tz = pytz.timezone(tz_name)
+
+            # Datetime Odoo disimpan dalam UTC
+            start_utc = fields.Datetime.to_datetime(
+                rec.start_datetime
+            )
+
+            if start_utc.tzinfo is None:
+                start_utc = pytz.UTC.localize(start_utc)
+
+            # Konversi ke timezone user
+            start_local = start_utc.astimezone(user_tz)
+
+            # Ambil tanggal pilihan user
+            selected_date = start_local.date()
+
+            # Ambil jam dari Master Shift
+            start_hour = float(rec.shift_id.start_time)
+            end_hour = float(rec.shift_id.end_time)
+
+            # Bentuk datetime lokal
+            base_datetime = datetime.combine(
+                selected_date,
+                time.min
+            )
+
+            local_start = (
+                base_datetime + timedelta(hours=start_hour)
+            )
+
+            local_end = (
+                base_datetime + timedelta(hours=end_hour)
+            )
+
+            # Jika shift melewati tengah malam
+            if local_end <= local_start:
+                local_end += timedelta(days=1)
+
+            # Localize sesuai timezone user
+            local_start = user_tz.localize(local_start)
+            local_end = user_tz.localize(local_end)
+
+            # Konversi kembali ke UTC untuk Odoo
+            utc_start = local_start.astimezone(
+                pytz.UTC
+            ).replace(tzinfo=None)
+
+            utc_end = local_end.astimezone(
+                pytz.UTC
+            ).replace(tzinfo=None)
+
+            # Isi Planning Slot
+            rec.start_datetime = utc_start
+            rec.end_datetime = utc_end
+
 class eranAttendanceOvertime(models.Model):
     _name = 'eran.hr.overtime'
     _description = 'attendance overtime'
@@ -435,6 +535,7 @@ class eranAttendanceOvertime(models.Model):
     STATE_SELECTION = [
         ('draft', 'Draft'),
         ('waiting_approval', 'Waiting Approval'),
+        ('approved', 'Approved'),
         ('done', 'Done'),
         ('closed', 'Closed')
     ]
@@ -542,10 +643,10 @@ class eranAttendanceOvertime(models.Model):
         if self.approval_rule == 'only-one-approved':
             # self.active_approver = self.assigned_to_ids
             if any(self.approval_line_ids.mapped('is_approved')):
-                self.write({'state':'done'})
+                self.write({'state':'approved'})
                 # set all mail activity to be done
                 self.env["mail.activity"].sudo().search([('res_id', '=', self.id), ('res_model_id', '=', res_model_id)]).action_done()
-                self._compute_to_attendance()
+                # self._compute_to_attendance()
         # set state
         else:
             is_approved_counted = len(approval_attendance_overtimen.search([('is_approved', '=', True), ('overtime_id.models', '=', 'overtime'), ('overtime_id', '=', self.id)]).ids)
@@ -553,9 +654,9 @@ class eranAttendanceOvertime(models.Model):
             current_user_id = approval_attendance_overtimen_user[is_approved_counted - 1] if is_approved_counted else approval_attendance_overtimen_user[0]
 
             if all(self.approval_line_ids.mapped('is_approved')):
-                self.write({'state':'done'})
+                self.write({'state':'approved'})
                 self.env["mail.activity"].sudo().search([('res_id', '=', self.id),('res_model_id', '=', res_model_id),('user_id', '=', current_user_id.id)]).action_done()
-                self._compute_to_attendance()
+                # self._compute_to_attendance()
             else:
                 # assign to the next approver
                 user_id = approval_attendance_overtimen_user[is_approved_counted]
@@ -566,7 +667,6 @@ class eranAttendanceOvertime(models.Model):
                 
                 # send notification to the next approver
                 self.send_mail_activity(activity_type_id, user_id.id, self.id, res_model_id)
-
     
     def btn_set_to_draft(self):
         # ulink mail activity
@@ -578,6 +678,10 @@ class eranAttendanceOvertime(models.Model):
         self.env['eran.attendance.overtime.approval.line'].search([('overtime_id', '=', self.id)]).unlink()
         # set state
         self.write({'state':'draft'})
+
+    def btn_done(self):
+        self._compute_to_attendance()
+
 
     def _compute_approval_attendance_overtime_id(self):
         for rec in self:
@@ -599,7 +703,7 @@ class eranAttendanceOvertime(models.Model):
 
     def _compute_to_attendance(self):
         for rec in self:
-            if rec.state == 'done' and rec.attendance_overtime_line:
+            if rec.state == 'approved' and rec.attendance_overtime_line:
                 
                 # Ambil timezone dari user yang sedang login (default ke Asia/Jakarta jika tidak diatur)
                 user_tz = pytz.timezone(self.env.user.tz or 'Asia/Jakarta')
@@ -646,13 +750,15 @@ class eranAttendanceOvertime(models.Model):
                             'checkin_lembur': dt_checkin_utc.strftime(DEFAULT_SERVER_DATETIME_FORMAT),
                             'checkout_lembur': dt_checkout_utc.strftime(DEFAULT_SERVER_DATETIME_FORMAT),
                             'istirahat_lembur': line.istirahat_actual,
-                            'total_lembur': line.durasi_actual
+                            'total_lembur_menit': line.durasi_actual,
+                            'total_lembur_jam': line.durasi_actual / 60
                         })
+                        self.write({'state':'closed'})
                     else:
                         # Jika absensi tidak ditemukan, munculkan pesan eror beserta nama karyawan
                         raise ValidationError(_("Gagal mengirim data! Absensi untuk %s pada tanggal %s tidak ditemukan.") % (line.employee_id.name, line.tanggal_pengajuan))
             else:
-                raise ValidationError(_("Gagal memproses! Status lembur belum selesai ('done') atau baris lembur kosong."))
+                raise ValidationError(_("Gagal memproses! Status lembur belum selesai ('approved') atau baris lembur kosong."))
 
 class EranAttendanceOvertimeApprovalLine(models.Model):
     _name = 'eran.attendance.overtime.approval.line'
@@ -673,12 +779,12 @@ class eranAttendanceOvertimeLine(models.Model):
     employee_id = fields.Many2one('hr.employee', string="Employee")
     start_plan = fields.Float('Start Plan')
     finish_plan = fields.Float('Finish Plan')
-    istirahat_plan = fields.Float('Istirahat Plan')
-    durasi_plan = fields.Float('Durasi Plan', compute='_compute_durasi_plan')
+    istirahat_plan = fields.Integer('Istirahat Plan (Menit)')
+    durasi_plan = fields.Integer('Durasi Plan (Menit)', compute='_compute_durasi_plan')
     start_actual = fields.Float('Start Actual')
     finish_actual = fields.Float('Finish Actual')
-    istirahat_actual = fields.Float('Istirahat Actual')
-    durasi_actual = fields.Float('Durasi Actual', compute='_compute_durasi_actual')
+    istirahat_actual = fields.Integer('Istirahat Actual (Menit)')
+    durasi_actual = fields.Integer('Durasi Actual (Menit)', compute='_compute_durasi_actual')
     tanggal_pengajuan = fields.Date(
         related='overtime_id.tanggal_pengajuan', 
         string='Tanggal Pengajuan', 
@@ -694,16 +800,45 @@ class eranAttendanceOvertimeLine(models.Model):
     def _compute_durasi_plan(self):
         for rec in self:
             if rec.start_plan and rec.finish_plan:
-                rec.durasi_plan = rec.finish_plan - rec.start_plan - rec.istirahat_plan
+                # 1. Hitung total jam kerja (hasilnya dalam satuan JAM, misal 8.5)
+                total_jam = rec.finish_plan - rec.start_plan
+                
+                # 2. Ubah total jam tersebut menjadi MENIT (misal 8.5 * 60 = 510 menit)
+                total_menit = total_jam * 60
+                
+                # 3. Kurangi langsung dengan istirahat_plan yang sudah berformat MENIT
+                durasi_bersih_menit = total_menit - rec.istirahat_plan
+                
+                # 4. Masukkan ke durasi_plan (gunakan max agar tidak bernilai minus jika input salah)
+                rec.durasi_plan = max(int(durasi_bersih_menit), 0)
             else:
                 rec.durasi_plan = 0
+
 
     @api.depends('start_actual', 'finish_actual', 'istirahat_actual')
     def _compute_durasi_actual(self):
         for rec in self:
             if rec.start_actual and rec.finish_actual:
-                rec.durasi_actual = rec.finish_actual - rec.start_actual - rec.istirahat_actual
+                # 1. Hitung total jam kerja (hasilnya dalam satuan JAM, misal 8.5)
+                total_jam = rec.finish_actual - rec.start_actual
+                
+                # 2. Ubah total jam tersebut menjadi MENIT (misal 8.5 * 60 = 510 menit)
+                total_menit = total_jam * 60
+                
+                # 3. Kurangi langsung dengan istirahat_actual yang sudah berformat MENIT
+                durasi_bersih_menit = total_menit - rec.istirahat_actual
+                
+                # 4. Masukkan ke durasi_actual (gunakan max agar tidak bernilai minus jika input salah)
+                rec.durasi_actual = max(int(durasi_bersih_menit), 0)
             else:
                 rec.durasi_actual = 0
 
+class eranReportDailyAttendance(models.Model):
+    _name = 'eran.report.daily.attendance'
+    _description = 'Daily Attendance Report'
 
+    employee_id = fields.Many2one('hr.employee', string="Employee")
+    tanggal = fields.Date(string="Tanggal")
+    check_in = fields.Datetime(string="Check In")
+    check_out = fields.Datetime(string="Check Out")
+    

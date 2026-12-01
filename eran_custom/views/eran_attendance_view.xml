@@ -130,7 +130,8 @@
                 <field name="checkin_lembur"/>
                 <field name="checkout_lembur"/>
                 <field name="istirahat_lembur"/>
-                <field name="total_lembur"/>
+                <field name="total_lembur_menit"/>
+                <field name="total_lembur_jam" widget="float_time"/>
             </xpath>
         </field>
     </record>
@@ -204,6 +205,7 @@
                     <button name="btn_waiting_approval" string="Request Approval" type="object" class="btn btn-primary" attrs="{'invisible': [('state', '!=', 'draft')]}"/>
                     <button name="btn_approved" string="Approve" type="object" class="btn btn-primary" attrs="{'invisible': ['|', ('user_in_assigned_to', '=', False),('state', '!=', 'waiting_approval')]}"/>
                     <button name="btn_set_to_draft" string="Set To Draft" type="object" class="btn btn-primary" attrs="{'invisible': [('state', 'in', ('draft','done','closed'))]}"/>
+                    <button name="btn_done" string="Done" type="object" class="btn btn-primary" attrs="{'invisible': [('state', '!=', ('approved'))]}"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -221,14 +223,14 @@
                                     string="Attendance Overtime Lines"
                                     editable="bottom"
                                 >
-                                    <field name="employee_id"/>
-                                    <field name="start_plan" widget="float_time"/>
-                                    <field name="finish_plan" widget="float_time"/>
-                                    <field name="istirahat_plan"/>
+                                    <field name="employee_id" attrs="{'readonly': [('parent.state', 'in', ('waiting_approval','approved', 'done','closed'))]}"/>
+                                    <field name="start_plan" widget="float_time" attrs="{'readonly': [('parent.state', 'in', ('waiting_approval','approved', 'done'))]}"/>
+                                    <field name="finish_plan" widget="float_time" attrs="{'readonly': [('parent.state', 'in', ('waiting_approval','approved', 'done'))]}"/>
+                                    <field name="istirahat_plan" attrs="{'readonly': [('parent.state', 'in', ('waiting_approval','approved', 'done'))]}"/>
                                     <field name="durasi_plan"/>
-                                    <field name="start_actual" widget="float_time"/>
-                                    <field name="finish_actual" widget="float_time"/>
-                                    <field name="istirahat_actual"/>
+                                    <field name="start_actual" widget="float_time" attrs="{'readonly': [('parent.state', 'in', ('draft', 'waiting_approval'))]}"/>
+                                    <field name="finish_actual" widget="float_time" attrs="{'readonly': [('parent.state', 'in', ('draft', 'waiting_approval'))]}"/>
+                                    <field name="istirahat_actual" attrs="{'readonly': [('parent.state', 'in', ('draft', 'waiting_approval'))]}"/>
                                     <field name="durasi_actual"/>
                                 </tree>
                             </field>
@@ -270,6 +272,21 @@
         </field>
     </record>
     <!-- End page attendance lembur -->
+
+    <!-- Start page planning slot-->
+    <record id="eran_planning_slot_form" model="ir.ui.view">
+        <field name="name">eran.planning.slot.form</field>
+        <field name="model">planning.slot</field>
+        <field name="inherit_id" ref="planning.planning_view_form"/>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='slot_info_right']/label[@for='start_datetime']"
+                position="before">
+                <field name="shift_id"/>
+            </xpath>
+        </field>
+    </record>
+    <!-- End Page Planning Slot-->
 </odoo>
     <!-- Start page Reporting Rekap Absensi Detail-->
     <!--<record id="eran_action_attendance_rekap_absensi_detail" model="ir.actions.act_window">

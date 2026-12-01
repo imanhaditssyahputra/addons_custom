@@ -52,10 +52,10 @@ class ReportAttendanceView(models.Model):
                         -- 1. AMBIL DATA DARI TRANSAKSI ABSENSI REGULER / LEMBUR
                         SELECT 
                             att.employee_id,
-                            (att.check_in + interval '7 hours')::date AS tanggal,
+                            att.date AS tanggal,
                             att.check_in,
                             att.shift_id,
-                            att.total_lembur,
+                            att.total_lembur_jam,
                             'hadir'::varchar AS status_absen 
                         FROM hr_attendance att
     
@@ -67,7 +67,7 @@ class ReportAttendanceView(models.Model):
                             dt.tanggal::date AS tanggal,
                             NULL::timestamp AS check_in,
                             NULL::integer AS shift_id,
-                            0::numeric AS total_lembur,
+                            0::numeric AS total_lembur_jam,
                             CASE 
                                 WHEN lt.work_entry_type_id IN (SELECT id FROM hr_work_entry_type WHERE code = 'LEAVE110') THEN 'sakit'::varchar
                                 WHEN lt.work_entry_type_id IN (SELECT id FROM hr_work_entry_type WHERE code = 'LEAVE120') THEN 'izin'::varchar
@@ -97,7 +97,7 @@ class ReportAttendanceView(models.Model):
                             dk.tanggal,
                             DATE_TRUNC('month', dk.tanggal)::date AS bulan_periode,
                             dk.status_absen_aktual,
-                            dk.total_lembur,
+                            dk.total_lembur_jam,
                             CASE 
                                 WHEN dk.check_in IS NOT NULL AND ms.start_time IS NOT NULL THEN
                                     EXTRACT(EPOCH FROM ((dk.check_in::time + interval '7 hours') - (CAST('00:00:00' AS time) + (ms.start_time * interval '1 hour'))))
@@ -143,8 +143,8 @@ class ReportAttendanceView(models.Model):
                         SUM(CASE WHEN kh.status_absen_aktual IN ('alfa', 'izin', 'sakit', 'cuti', 'non_aktif') AND EXTRACT(ISODOW FROM kh.tanggal) BETWEEN 1 AND 6 THEN 1 ELSE 0 END) AS totalan_absen,
     
                         -- HITUNG TOTAL JAM LEMBUR DALAM 1 BULAN
-                        SUM(CASE WHEN EXTRACT(ISODOW FROM kh.tanggal) BETWEEN 1 AND 5 THEN COALESCE(kh.total_lembur, 0) ELSE 0 END) AS lembur_hkb,
-                        SUM(CASE WHEN EXTRACT(ISODOW FROM kh.tanggal) = 7 THEN COALESCE(kh.total_lembur, 0) ELSE 0 END) AS lembur_hkm
+                        SUM(CASE WHEN EXTRACT(ISODOW FROM kh.tanggal) BETWEEN 1 AND 5 THEN COALESCE(kh.total_lembur_jam, 0) ELSE 0 END) AS lembur_hkb,
+                        SUM(CASE WHEN EXTRACT(ISODOW FROM kh.tanggal) = 7 THEN COALESCE(kh.total_lembur_jam, 0) ELSE 0 END) AS lembur_hkm
     
                     FROM kalkulasi_harian kh
                     JOIN hr_employee e ON e.id = kh.employee_id

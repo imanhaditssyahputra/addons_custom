@@ -143,7 +143,10 @@
             <td style="border: 1px solid #000; text-align: center; padding: 4px;" t-out="idx" />
             <td style="border: 1px solid #000; text-align: left; padding: 4px;" t-out="line.employee_name" />
             <td style="border: 1px solid #000; text-align: left; padding: 4px;" t-out="line.departement_name" />
-            <td style="border: 1px solid #000; text-align: center; padding: 4px;" t-out="'{0:,.2f}'.format(line.terlambat_hours or 0.0)" />
+            <td style="border: 1px solid #000; text-align: center; padding: 4px;">
+                <span t-field="line.terlambat_hours" t-options="{'widget': 'float_time'}"/>
+            </td>
+
             <td style="border: 1px solid #000; text-align: center; padding: 4px;" t-out="line.frekuensi_si or 0" />
             
             <td style="border: 1px solid #000; text-align: center; padding: 4px;" t-out="line.alfa_hkb or 0" />
