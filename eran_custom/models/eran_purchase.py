@@ -53,6 +53,62 @@ class PurchaseOrder(models.Model):
         store=True
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            # 1. Pastikan ada baris order_line yang diinput
+            if 'order_line' in vals:
+                # Ambil tanggal PO, jika tidak diisi gunakan waktu sekarang
+                date_target = vals.get('date_order') or fields.Datetime.now()
+                
+                # Tampungan untuk menjumlahkan nominal PO per Analytic Account
+                po_analytic_totals = {}
+
+                # 2. Ekstrak data dari baris order_line (Odoo format: (0, 0, custom_vals))
+                for line_cmd in vals['order_line']:
+                    if isinstance(line_cmd, (list, tuple)) and line_cmd[0] == 0:
+                        line_vals = line_cmd[2]
+                        analytic_id = line_vals.get('account_analytic_id')
+
+                        if analytic_id:
+                            # Hitung perkiraan nilai subtotal per baris (sebelum pajak)
+                            qty = line_vals.get('product_qty', 0.0)
+                            price = line_vals.get('price_unit', 0.0)
+                            discount = line_vals.get('discount', 0.0)
+                            
+                            subtotal = qty * price * (1.0 - (discount / 100.0))
+                            
+                            # Akumulasikan total per departemen
+                            po_analytic_totals[analytic_id] = po_analytic_totals.get(analytic_id, 0.0) + subtotal
+
+                # 3. Validasi akumulasi total PO ke dokumen Budget di Akuntansi
+                for analytic_id, po_amount in po_analytic_totals.items():
+                    budget_lines = self.env['crossovered.budget.lines'].search([
+                        ('analytic_account_id', '=', analytic_id),
+                        ('crossovered_budget_id.state', 'in', ['validate', 'confirm']),
+                        ('date_from', '<=', date_target),
+                        ('date_to', '>=', date_target)
+                    ])
+
+                    if budget_lines:
+                        for budget_line in budget_lines:
+                            practical = abs(budget_line.practical_amount)
+                            planned = budget_line.planned_amount
+                            sisa_budget = planned - practical
+
+                            # Jika total PO baru melebihi sisa budget, batalkan pembuatan PO
+                            if po_amount > sisa_budget:
+                                departemen_name = budget_line.analytic_account_id.name
+                                raise ValidationError(
+                                    f"Gagal Membuat Draft PO! Anggaran untuk departemen '{departemen_name}' tidak mencukupi.\n\n"
+                                    f"• Sisa Budget Aktif: {sisa_budget:,.2f}\n"
+                                    f"• Total Pengajuan di PO ini: {po_amount:,.2f}\n\n"
+                                    f"Silakan hubungi tim Finance untuk penyesuaian anggaran."
+                                )
+
+        # Jika aman, jalankan pembuatan dokumen PO seperti biasa
+        return super(PurchaseOrder, self).create(vals_list)
+
 
     def action_update_qty_received(self):
         for rec in self:
@@ -91,6 +147,11 @@ class PurchaseOrder(models.Model):
         return action
 
     def button_done(self):
+        if self.picking_ids.filtered(lambda p: p.state not in ['done', 'cancel']):
+            raise UserError(_(
+                f"Masih ada ROG yang belum selesai untuk PO {self.name} bu. "
+                "Silahkan konfirmasi ke PPIC-nya bu. Terima kasih bu 😊"
+            ))
         if not self.filtered(lambda po: po.state == 'purchase'):
             return
         for purchase in self.filtered(lambda po: po.state == 'purchase'):
@@ -253,7 +314,6 @@ class PurchaseOrder(models.Model):
             return approvers[:2]
         
         return []
-    
 
     def get_down_payment(self):
         product_down_payment_ids = self.env['res.config.settings'].sudo().search([], order='id desc', limit=1).po_deposit_default_product_id.id

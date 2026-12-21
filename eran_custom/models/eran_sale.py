@@ -410,7 +410,21 @@ class SaleORder(models.Model):
 
         for picking in self.picking_ids.filtered(lambda x: x.state == 'cancel'):
             picking.sudo().write({'invoice_state': '2binvoiced'})
-                
+
+    @api.depends('picking_ids', 'picking_ids.state')
+    def _compute_delivery_status(self):
+        for order in self:
+            if not order.picking_ids or all(p.state == 'cancel' for p in order.picking_ids):
+                order.delivery_status = False
+            elif all(p.state in ['done', 'cancel'] for p in order.picking_ids):
+                order.delivery_status = 'full'
+            elif any(p.state == 'done' for p in order.picking_ids) and any(
+                    l.qty_delivered for l in order.order_line):
+                order.delivery_status = 'partial'
+            elif any(p.state == 'done' for p in order.picking_ids):
+                order.delivery_status = 'started'
+            else:
+                order.delivery_status = 'pending'              
     
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
@@ -505,7 +519,7 @@ class SaleOrderLine(models.Model):
             
             rec.quantity_delivery = total_delivery - total_return
             rec.delivery_amount = delivery_amount
-            
+
 class EranSalesSequenceSetting(models.Model):
     _name = 'eran.sales.sequence.setting'
     _description = 'Eran Sales Sequence Setting'

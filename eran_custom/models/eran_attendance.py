@@ -127,7 +127,7 @@ class eranAttendance(models.Model):
     date = fields.Date('Tanggal', compute='_compute_date', store=True)
     time_checkin = fields.Char('Jam Masuk', compute='_compute_time_checkin_checkout', store=True)
     time_checkout = fields.Char('Jam Pulang', compute='_compute_time_checkin_checkout', store=True)
-    shift_id = fields.Many2one('eran.master.shift', string="Shift", readonly=True)
+    shift_id = fields.Many2one('eran.master.shift', string="Shift")
     overtime_id = fields.Many2one(
         'eran.hr.overtime', 
         string="Overtime", 
@@ -148,6 +148,7 @@ class eranAttendance(models.Model):
 
     def cron_sync_attendance_from_log(self):
         """ Fungsi otomatis untuk mencocokkan log mesin berdasarkan tipe jam kerja karyawan """
+        _logger.info("=== CRON ATTENDANCE START ===")
         local_tz = pytz.timezone('Asia/Jakarta')
         utc_tz = pytz.utc
 
@@ -156,8 +157,14 @@ class eranAttendance(models.Model):
             ('is_processed', '=', False)
         ], order='timestamp asc')
 
+        _logger.info(
+            "Total pending attendance logs: %s",
+            len(logs)
+        )
+
         for log in logs:
             # Peta karyawan berdasarkan PIN mesin
+            # if log.user_id == 25:
                 if not log.employee_id:
                     employee = self.env['hr.employee'].search([('pin', '=', str(log.user_id))], limit=1)
                     if employee:
@@ -356,7 +363,9 @@ class eranAttendance(models.Model):
                     else:
                         continue
 
+            
         self.env.cr.flush()
+        _logger.info("=== CRON ATTENDANCE FINISHED ===")
         return True
 
     @api.depends('check_in')

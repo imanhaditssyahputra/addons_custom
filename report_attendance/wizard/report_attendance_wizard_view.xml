@@ -13,6 +13,7 @@
                     <group>
                         <field name="employed_id" />
                         <field name="departement_id" />
+                        <field name="employee_type" />
                     </group>
                 </group>
                 <footer>
@@ -43,7 +44,7 @@
     </record>
 
     <record id="attendance_report_action" model="ir.actions.act_window">
-        <field name="name">Attendance Report</field>
+        <field name="name">Rekap Absensi</field>
         <field name="res_model">attendance.report.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>

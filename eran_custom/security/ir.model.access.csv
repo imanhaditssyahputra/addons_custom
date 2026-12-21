@@ -55,6 +55,7 @@
 "access_dsn_mps_bu_line","access_dsn_mps_bu_line","model_eran_tag_sto_line","base.group_user",1,1,1,1
 "access_stock_valuation_layer","access_stock_valuation_layer","model_stock_valuation_layer","stock.group_stock_manager",1,1,1,0
 "access_master_loss_opportunity","access_master_loss_opportunity","model_master_loss_opportunity","base.group_user",1,1,1,1
+"access_master_loss_sales_opportunity","access_master_loss_sales_opportunity","model_master_loss_sales_opportunity","base.group_user",1,1,1,1
 "access_master_vendor_performance_customer","access_master_vendor_performance_customer","model_master_vendor_performance_customer","base.group_user",1,1,1,1
 "access_master_delivery_achivement_rate","access_master_delivery_achivement_rate","model_master_delivery_achivement_rate","base.group_user",1,1,1,1
 "access_master_production_achivement_rate","access_master_production_achivement_rate","model_master_production_achivement_rate","base.group_user",1,1,1,1
@@ -91,3 +92,4 @@
 "access_mrp_workorder_eran_system","mrp.workorder system","mrp.model_mrp_workorder","base.group_system",1,1,1,1
 "access_eran_mo_report","access_eran_mo_report","model_eran_mo_report","base.group_user",1,1,1,1
 "access_eran_production_area","access_eran_production_area","model_eran_production_area","base.group_user",1,1,1,1
+"access_eran_attendance_report_daily_view","access_eran_attendance_report_daily_view","model_eran_attendance_report_daily_view","base.group_user",1,1,1,1

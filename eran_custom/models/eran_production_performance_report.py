@@ -18,6 +18,7 @@ class EranProductionPerformanceReport(models.Model):
     mrp_workcenter_group_id = fields.Many2one('mrp.workcenter', string="Workcenter Group")
     short_string = fields.Boolean(string="Short string")
     category_group_id = fields.Many2one('eran.category.group', string='Category Group')
+    production_area_id = fields.Many2one('eran.production.area', string='Production Area')
 
     def init(self):
         self._cr.execute("""
@@ -32,6 +33,7 @@ class EranProductionPerformanceReport(models.Model):
                 mp.mrp_workcenter_group_id as mrp_workcenter_group_id,
                 pt.short_string as short_string,
                 pt.category_group_id AS category_group_id,
+                pt.production_area_id as production_area_id,
                 MIN(mp.operator_id) as operator_id,
                 SUM(mp.product_qty) as product_qty,
                 MIN(mp.qty_plan) as qty_plan,
@@ -45,7 +47,7 @@ class EranProductionPerformanceReport(models.Model):
                 mp.state = 'done'
             GROUP BY 
                 mp.procurement_group_id, pc.name, mp.product_id, 
-                pt.category_group_id, mp.mrp_workcenter_group_id, pt.short_string
+                pt.category_group_id, mp.mrp_workcenter_group_id, pt.short_string, pt.production_area_id
         )
         """)
    

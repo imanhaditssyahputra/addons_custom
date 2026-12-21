@@ -16,6 +16,7 @@
                 <field name="qty_plan"/>
                 <field name="product_qty"/>
                 <field name="qty_keppin"/>
+                <field name="production_area_id"/>
             </tree>
         </field>
     </record>

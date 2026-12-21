@@ -432,8 +432,6 @@ class EranOrderSheet(models.Model):
     report_name = 'eran_custom.eran_action_report_order_sheet_customer'
     action = self.env.ref(report_name).report_action(docids)
     return action
-    
-        
         
 
 class EranOrderSheetLine(models.Model):

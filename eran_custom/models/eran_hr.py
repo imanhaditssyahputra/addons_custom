@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from odoo import models, fields
 from odoo.tools import populate
-from datetime import datetime, time
+from datetime import datetime, timedelta, time
 
 class HrDepartment(models.Model):
     _inherit = 'hr.department'
@@ -19,6 +19,21 @@ class HrEmployee(models.Model):
         string="Shift",
         help="Master data shift employee module",
         domain="")
+
+    certificate = fields.Selection(
+        selection=[
+            ('smp', 'SMP'),
+            ('graduate', 'SMK/SMA'),
+            ('diploma', 'Diploma'),
+            ('bachelor', 'Sarjana'),
+            ('master', 'Master'),
+            ('doctor', 'Doctor'),
+            ('other', 'Other'),
+        ],
+        string='certificate',
+        default='graduate',
+        required=True,
+    )
     
 class HrContract(models.Model):
     _inherit = 'hr.contract'
@@ -42,20 +57,37 @@ class HrContract(models.Model):
         # 3. Jalankan fungsi asli bawaan Odoo dengan parameter yang sudah aman
         return super(HrContract, self)._generate_work_entries(date_start, date_end, *args, **kwargs)
 
+    def reminder_abiskontrak(self):
+        # Ambil tanggal hari ini
+        today = fields.Date.today()
+
+        # Cari kontrak yang akan berakhir dalam 30 hari ke depan
+        contracts = self.search([
+            ('date_end', '>=', today),
+            ('date_end', '<=', today + timedelta(days=30)),
+            ('state', '=', 'open')  # Hanya kontrak yang aktif
+        ])
+
+        for contract in contracts:
+            employee = contract.employee_id
+            # Ambil user HR Responsible di kontrak, jika kosong fallback ke user saat ini
+            hr_user = contract.hr_responsible_id or self.env.user
+            
+            if employee and hr_user:
+                contract.activity_schedule(
+                    'mail.mail_activity_data_todo',
+                    date_deadline=contract.date_end,
+                    summary=f'Reminder Kontrak Habis: {employee.name}',
+                    note=f'Kontrak karyawan <b>{employee.name}</b> akan berakhir pada <b>{contract.date_end}</b>. Harap lakukan evaluasi atau perpanjangan kontrak.',
+                    user_id=hr_user.id
+                )
+                
 class HrEmployeeBase(models.AbstractModel):
     _inherit = "hr.employee.base"
     _description = "Basic Employee"
     _order = 'name'
 
     employee_type = fields.Selection(
-        selection=[
-            ('employee', 'Employee'),
-            ('student', 'Student'),
-            ('trainee', 'Trainee'),
-            ('contractor', 'Outsourcing'),
-            ('freelance', 'Freelancer'),
-        ],
-        string='Employee Type',
-        default='employee',
-        required=True,
+        selection_add=[('oursourcing', 'Oursourcing')],
+        ondelete={'oursourcing': 'set default'}
     )

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="view_budgeting_tree" model="ir.ui.view">
+    <!-- <record id="view_budgeting_tree" model="ir.ui.view">
         <field name="name">budgeting.tree</field>
         <field name="model">eran.budgeting</field>
         <field name="arch" type="xml">
@@ -38,5 +38,18 @@
           name="Budgeting" 
           parent="account.menu_finance_entries_management" 
           action="action_budgeting" 
-          sequence="30"/>
+          sequence="30"/> -->
+
+    <!-- start page budgeting-->
+    <record id="view_account_analytic_account_form_inherit" model="ir.ui.view">
+        <field name="name">account.analytic.account.form.inherit</field>
+        <field name="model">account.analytic.account</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_account_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='code']" position="after">
+                <field name="department_id" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+    <!-- end page budgeting-->
 </odoo>

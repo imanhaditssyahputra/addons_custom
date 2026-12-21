@@ -477,6 +477,20 @@ class EranStockPicking(models.Model):
                 check.do_pass()
         return True
     
+    @api.onchange('sale_order_id','state','picking_type_id')
+    def _compute_sale_order_id(self):
+        for order in self:
+            if not order.picking_ids or all(p.state == 'cancel' for p in order.picking_ids):
+                order.delivery_status = False
+            elif all(p.state in ['done', 'cancel'] for p in order.picking_ids):
+                order.delivery_status = 'full'
+            elif any(p.state == 'done' for p in order.picking_ids) and any(
+                    l.qty_delivered for l in order.order_line):
+                order.delivery_status = 'partial'
+            elif any(p.state == 'done' for p in order.picking_ids):
+                order.delivery_status = 'started'
+            else:
+                order.delivery_status = 'pending'   
     
     def _get_invoice_vals(self, key, inv_type, journal_id, move):
         res = super(EranStockPicking, self)._get_invoice_vals(key, inv_type, journal_id, move)

@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <odoo>
+
+    <!-- Master Loss Opportunity -->
     <record id="eran_master_loss_opportunity_view_tree" model="ir.ui.view">
         <field name="name">eran.master.loss.opportunity.view.tree</field>
         <field name="model">master.loss.opportunity</field>
@@ -44,6 +46,48 @@
         </field>
     </record>
 
+    <!-- Master Loss Sales Opportunity-->
+    <record id="eran_master_loss_sales_opportunity_view_tree" model="ir.ui.view">
+        <field name="name">eran.master.loss.sales.opportunity.view.tree</field>
+        <field name="model">master.loss.sales.opportunity</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="date" />
+                <field name="currency_id" invisible="1"/>
+                <field name="category_group_id" />
+                <field name="target" />
+                <field name="problem" />
+                <field name="activity" />
+            </tree>
+        </field>
+    </record>
+
+    <record id="eran_master_loss_sales_opportunity_view_pivot" model="ir.ui.view">
+        <field name="name">eran.master.loss.sales.opportunity.view.pivot</field>
+        <field name="model">master.loss.sales.opportunity</field>
+        <field name="arch" type="xml">
+            <pivot string="Loss Sales Opportunity Analysis" disable_linking="true">
+                <field name="category_group_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="target" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_master_loss_sales_opportunity" model="ir.actions.act_window">
+        <field name="name">Loss Sales Opportunity</field>
+        <field name="res_model">master.loss.sales.opportunity</field>
+        <field name="type">ir.actions.act_window</field>
+        <field name="view_mode">tree,pivot</field>
+        <field name="view_id" ref="eran_master_loss_sales_opportunity_view_tree" />
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create a new
+            </p>
+        </field>
+    </record>
+
+    <!-- Master Vendor Performance by Customer -->
     <record id="eran_master_vendor_performance_customer_view_tree" model="ir.ui.view">
         <field name="name">eran.master.vendor.performance.customer.view.tree</field>
         <field name="model">master.vendor.performance.customer</field>

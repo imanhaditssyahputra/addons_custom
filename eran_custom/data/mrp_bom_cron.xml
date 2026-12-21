@@ -62,7 +62,7 @@
         <field name="state">code</field>
         <field name="code">model.action_reconnect()</field>
         <field name="interval_number">1</field>
-        <field name="interval_type">minutes</field>
+        <field name="interval_type">days</field>
         <field name="numbercall">-1</field>
     </record>
 
@@ -72,7 +72,7 @@
         <field name="state">code</field>
         <field name="code">model.action_download_data()</field>
         <field name="interval_number">1</field>
-        <field name="interval_type">minutes</field>
+        <field name="interval_type">days</field>
         <field name="numbercall">-1</field>
     </record>
 
@@ -81,10 +81,20 @@
         <field name="model_id" ref="model_hr_attendance"/>
         <field name="state">code</field>
         <field name="code">model.cron_sync_attendance_from_log()</field>
-        <field name="interval_number">1</field>
+        <field name="interval_number">5</field>
         <field name="interval_type">minutes</field>
         <field name="numbercall">-1</field>
     </record>
+
+    <!-- <record id="ir_cron_reminder_abis_kontrak" model="ir.cron">
+        <field name="name">Reminder Abis Kontrak</field>
+        <field name="model_id" ref="model_hr_contract"/>
+        <field name="state">code</field>
+        <field name="code">model.reminder_abiskontrak()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="numbercall">-1</field>
+    </record> -->
 
     <record id="reminder_attendance_overtime_approval" model="mail.activity.type">
         <field name="name">Attendance Overtime Approval</field>

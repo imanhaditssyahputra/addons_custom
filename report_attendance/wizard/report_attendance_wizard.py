@@ -21,6 +21,17 @@ class AttendanceReportWizard(models.TransientModel):
         comodel_name="hr.department", string="Department"
     )
 
+    employee_type = fields.Selection(
+        selection=[
+            ('employee', 'Employee'),
+            ('oursourcing', 'Oursourcing'),
+            ('student', 'Student'),
+            ('trainee', 'Trainee'),
+            ('freelance', 'Freelancer'),
+        ],
+        string='Employee Type',
+    )
+
     def button_export_html(self):
         self.ensure_one()
         action = self.env.ref("report_attendance.action_report_attendance_report_html")
@@ -53,6 +64,7 @@ class AttendanceReportWizard(models.TransientModel):
             "date_to": self.date_to or fields.Datetime.now(),
             "employed_id": self.employed_id.id if self.employed_id else False,
             "departement_id": self.departement_id.id if self.departement_id else False,
+            "employee_type": self.employee_type if self.employee_type else False,
         }
 
     def _export(self, report_type):

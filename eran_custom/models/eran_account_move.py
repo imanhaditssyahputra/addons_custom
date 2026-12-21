@@ -474,7 +474,38 @@ class AccountMove(models.Model):
             if qty_all_invoice == 0:
                 picking.sudo().write({'invoice_state': '2binvoiced'})
 
+    @api.onchange('invoice_exchange_date', 'invoice_payment_term_id')
+    def _onchange_invoice_exchange_date(self):
+        for move in self:
+            if move.move_type != 'out_invoice':
+                continue
 
+            if not move.invoice_exchange_date:
+                continue
+
+            if not move.invoice_payment_term_id:
+                move.invoice_date_due = move.invoice_exchange_date
+                continue
+
+            terms = move.invoice_payment_term_id._compute_terms(
+                date_ref=move.invoice_exchange_date,
+                currency=move.currency_id,
+                company=move.company_id,
+                tax_amount=0,
+                tax_amount_currency=0,
+                untaxed_amount=0,
+                untaxed_amount_currency=0,
+                sign=move.direction_sign,
+            )
+
+            due_dates = [
+                line.get('date')
+                for line in terms
+                if isinstance(line, dict) and line.get('date')
+            ]
+
+            if due_dates:
+                move.invoice_date_due = max(due_dates)
 
     def action_post(self):
         res = super(AccountMove, self).action_post()
@@ -623,6 +654,15 @@ class AccountMoveLine(models.Model):
             line.picking_dn_supplier = picking.dn_supplier if picking else False
             line.picking_purchase_ref = picking.purchase_ref_id if picking else False
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            # Jika baris invoice ini dibuat dari purchase line, tarik analytic-nya
+            if vals.get('purchase_line_id'):
+                po_line = self.env['purchase.order.line'].browse(vals['purchase_line_id'])
+                if po_line.analytic_distribution and not vals.get('analytic_distribution'):
+                    vals['analytic_distribution'] = po_line.analytic_distribution
+        return super(AccountMoveLine, self).create(vals_list)
 
     def write(self, vals):
         res = super(AccountMoveLine, self).write(vals)
@@ -635,3 +675,8 @@ class AccountMoveLine(models.Model):
 
         return res
     
+    @api.onchange('purchase_line_id')
+    def _onchange_purchase_line_id_analytic(self):
+        for line in self:
+            if line.purchase_line_id and line.purchase_line_id.analytic_distribution:
+                line.analytic_distribution = line.purchase_line_id.analytic_distribution
