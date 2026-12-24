@@ -34,6 +34,9 @@ class HrEmployee(models.Model):
         default='graduate',
         required=True,
     )
+
+    hire_date = fields.Date(string='Hire Date', required=True, default=fields.Date.context_today)
+
     
 class HrContract(models.Model):
     _inherit = 'hr.contract'

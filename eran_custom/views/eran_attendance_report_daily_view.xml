@@ -18,7 +18,7 @@
                 <field name="actual_checkin"/>
                 <field name="actual_checkout"/>
 
-                <field name="total_jam_kerja"/>
+                <field name="total_jam_kerja" widget="float_time"/>
                 <field name="terlambat_menit"/>
                 <field name="frekuensi_terlambat"/>
                 <field name="status_absen"/>

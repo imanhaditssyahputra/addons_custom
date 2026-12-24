@@ -36,7 +36,7 @@ class ReportAttendanceReportXlsx(models.AbstractModel):
             'align': 'left', 'valign': 'vcenter', 'border': 1, 'font_size': 10
         })
         format_cell_right_float = workbook.add_format({
-            'align': 'right', 'valign': 'vcenter', 'border': 1, 'font_size': 10, 'num_format': '#,##0.00'
+            'align': 'right', 'valign': 'vcenter', 'border': 1, 'font_size': 10, 'num_format': '[h]:mm'
         })
         format_cell_total = workbook.add_format({
             'bold': True, 'align': 'center', 'valign': 'vcenter', 'bg_color': '#FFF2CC', 'border': 1, 'font_size': 10

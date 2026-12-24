@@ -20,7 +20,10 @@
                 <field name="signature"/>
             </xpath>
             <xpath expr="//field[@name='resource_calendar_id']" position="after">
-                <field name="shift_id"/>
+                <field name="shift_id" attrs="{'invisible': [('flexible_hours', '=', True)]}"/>
+            </xpath>
+            <xpath expr="//field[@name='employee_type']" position="after">
+                <field name="hire_date" attrs="{'invisible': [('employee_type', 'not in', ['oursourcing'])]}"/>
             </xpath>
         </field>
     </record>

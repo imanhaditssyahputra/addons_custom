@@ -10,7 +10,7 @@ class EranTagSto(models.Model):
     _description = 'Eran Tag Sto'
 
     name = fields.Char('No. Tag STO', default='New')
-    location_id = fields.Many2one('stock.location', string='Location', required=True)
+    location_id = fields.Many2one('stock.location', string='Location')
     count_date = fields.Datetime('Count Date')
     # product_category_id = fields.Many2one('product.category', string='Product Category')
     note = fields.Text('Note')
